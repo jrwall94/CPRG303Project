@@ -1,5 +1,4 @@
-import GamePlaceholder from "../components/gamePlaceholder";
-
+import CoinGame from "../components/coinGame";
 export default function Game1() {
-  return <GamePlaceholder title="Game 1" />;
+  return <CoinGame title="Coin Game"/>;
 }
