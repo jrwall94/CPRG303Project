@@ -76,24 +76,27 @@ export default function DogQuiz() {
     }
   };
 
-  const handleContinue = async () => {
-    if (questionNumber >= TOTAL_QUESTIONS) {
-      setFinished(true);
-      return;
-    }
+const handleContinue = async () => {
+  if (questionNumber >= TOTAL_QUESTIONS) {
+    setFinished(true);
+    return;
+  }
 
-    setQuestionNumber((currentQuestion) => currentQuestion + 1);
+  setLoading(true);
+  setError(null);
+
+  try {
+    const nextQuestion = await fetchDogQuestion(breeds);
+
+    setQuestion(nextQuestion);
+    setQuestionNumber((current) => current + 1);
     setSelectedBreed(null);
-    setLoading(true);
-    setError(null);
-    try {
-      setQuestion(await fetchDogQuestion(breeds));
-    } catch (requestError) {
-      setError(getErrorMessage(requestError));
-    } finally {
-      setLoading(false);
-    }
-  };
+  } catch (requestError) {
+    setError(getErrorMessage(requestError));
+  } finally {
+    setLoading(false);
+  }
+};
 
   const handleRetry = async () => {
     setLoading(true);
