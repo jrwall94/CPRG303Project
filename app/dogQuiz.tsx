@@ -5,6 +5,7 @@ import {
   StyleSheet,
   Text,
   View,
+  ActivityIndicator,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import GameHeader from "../components/gameHeader";
@@ -24,7 +25,9 @@ import {
 const TOTAL_QUESTIONS = 10;
 
 function getErrorMessage(error: unknown) {
-  return error instanceof Error ? error.message : "Something went wrong. Please try again.";
+  return error instanceof Error
+    ? error.message
+    : "Something went wrong. Please try again.";
 }
 
 export default function DogQuiz() {
@@ -36,6 +39,7 @@ export default function DogQuiz() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [finished, setFinished] = useState(false);
+  const [imageLoading, setImageLoading] = useState(true);
 
   useEffect(() => {
     let active = true;
@@ -76,27 +80,27 @@ export default function DogQuiz() {
     }
   };
 
-const handleContinue = async () => {
-  if (questionNumber >= TOTAL_QUESTIONS) {
-    setFinished(true);
-    return;
-  }
+  const handleContinue = async () => {
+    if (questionNumber >= TOTAL_QUESTIONS) {
+      setFinished(true);
+      return;
+    }
 
-  setLoading(true);
-  setError(null);
+    setLoading(true);
+    setError(null);
 
-  try {
-    const nextQuestion = await fetchDogQuestion(breeds);
+    try {
+      const nextQuestion = await fetchDogQuestion(breeds);
 
-    setQuestion(nextQuestion);
-    setQuestionNumber((current) => current + 1);
-    setSelectedBreed(null);
-  } catch (requestError) {
-    setError(getErrorMessage(requestError));
-  } finally {
-    setLoading(false);
-  }
-};
+      setQuestion(nextQuestion);
+      setQuestionNumber((current) => current + 1);
+      setSelectedBreed(null);
+    } catch (requestError) {
+      setError(getErrorMessage(requestError));
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleRetry = async () => {
     setLoading(true);
@@ -156,18 +160,35 @@ const handleContinue = async () => {
               <>
                 <View style={styles.questionCard}>
                   <Text style={styles.prompt}>Which breed is this?</Text>
-                  <Image
-                    accessibilityLabel="A dog to identify"
-                    source={{ uri: question.imageUrl }}
-                    onError={() =>
-                      setError(
-                        "The dog picture could not be displayed. Please try again.",
-                      )
-                    }
-                    style={styles.dogImage}
-                    resizeMode="contain"
-                  />
-                  <Text style={styles.helperText}>Choose the correct breed below</Text>
+
+                  <View style={styles.imageContainer}>
+                    {imageLoading && (
+                      <View style={styles.imageLoader}>
+                        <ActivityIndicator size="large" color="#5968DF" />
+                        <Text style={styles.imageLoadingText}>
+                          Loading dog picture...
+                        </Text>
+                      </View>
+                    )}
+
+                    <Image
+                      accessibilityLabel="A dog to identify"
+                      source={{ uri: question.imageUrl }}
+                      onLoadStart={() => setImageLoading(true)}
+                      onLoad={() => setImageLoading(false)}
+                      onError={() => {
+                        setImageLoading(false);
+                        setError(
+                          "The dog picture could not be displayed. Please try again.",
+                        );
+                      }}
+                      style={styles.dogImage}
+                      resizeMode="contain"
+                    />
+                  </View>
+                  <Text style={styles.helperText}>
+                    Choose the correct breed below
+                  </Text>
 
                   <QuizChoices
                     choices={question.choices}
@@ -267,5 +288,28 @@ const styles = StyleSheet.create({
   },
   incorrectFeedback: {
     color: "#C7423D",
+  },
+  imageContainer: {
+    width: "100%",
+    height: 250,
+    borderRadius: 16,
+    backgroundColor: "#E7EAF2",
+    overflow: "hidden",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+
+  imageLoader: {
+    position: "absolute",
+    alignItems: "center",
+    justifyContent: "center",
+    zIndex: 1,
+  },
+
+  imageLoadingText: {
+    color: "#71809C",
+    fontSize: 13,
+    fontWeight: "600",
+    marginTop: 10,
   },
 });
