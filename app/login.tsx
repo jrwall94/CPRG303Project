@@ -1,7 +1,3 @@
-//TODO: Implement Sign in and Sign up auth and logic
-//TODO: Account nav tab should route here by default, but route to account.tsx if the user has already signed in
-//      AuthGuard can be used to achieve this
-
 import { useState } from "react";
 import {
   View,
@@ -19,36 +15,251 @@ import { LinearGradient } from "expo-linear-gradient";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@react-native-vector-icons/ionicons";
 import { router } from "expo-router";
-import TabHeader from "../../components/tabHeader";
-import { COLORS } from "../../constants/colors";
+import { z } from "zod";
+import TabHeader from "../components/tabHeader";
+import { COLORS } from "../constants/colors";
+import { supabase } from "../lib/supabase";
 
-export default function AccountScreen() {
+const signInSchema = z.object({
+  email: z.string().min(1, "Email is required").email("Invalid email format"),
+  password: z
+    .string()
+    .min(1, "Password is required")
+    .min(6, "Password must be at least 6 characters"),
+});
+
+const signUpSchema = signInSchema.extend({
+  username: z
+    .string()
+    .min(2, "Username must be at least 2 characters")
+    .max(20, "Username must be at most 20 characters"),
+});
+
+type FieldErrors = {
+  username?: string;
+  email?: string;
+  password?: string;
+};
+
+function logAndAlert(title: string, userMessage: string, error?: unknown) {
+  if (error) {
+    console.error(title, error);
+  }
+  Alert.alert(title, userMessage);
+}
+
+function getFieldErrors(error: z.ZodError): FieldErrors {
+  const fieldErrors: FieldErrors = {};
+  for (const issue of error.issues) {
+    const key = issue.path[0];
+    if (key === "username" || key === "email" || key === "password") {
+      if (!fieldErrors[key]) {
+        fieldErrors[key] = issue.message;
+      }
+    }
+  }
+  return fieldErrors;
+}
+
+export default function LoginScreen() {
+  const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
 
-  const handleSignIn = () => {
-    if (!email.trim() || !password.trim()) {
-      Alert.alert(
-        "Missing information",
-        "Please enter your username/email and password.",
-      );
+  async function saveProfile(userId: string, name: string, mail: string) {
+    const withEmail = await supabase.from("profiles").insert({
+      id: userId,
+      username: name,
+      email: mail,
+    });
+
+    if (!withEmail.error) {
       return;
+    }
+
+    const message = withEmail.error.message.toLowerCase();
+    if (message.includes("duplicate")) {
+      return;
+    }
+
+    if (message.includes("email")) {
+      const withoutEmail = await supabase.from("profiles").insert({
+        id: userId,
+        username: name,
+      });
+
+      if (
+        withoutEmail.error &&
+        !withoutEmail.error.message.toLowerCase().includes("duplicate")
+      ) {
+        throw new Error(withoutEmail.error.message);
+      }
+      return;
+    }
+
+    throw new Error(withEmail.error.message);
+  }
+
+  async function isEmailRegistered(mail: string) {
+    const { data, error } = await supabase
+      .from("profiles")
+      .select("id")
+      .eq("email", mail)
+      .maybeSingle();
+
+    if (error) {
+      return null;
+    }
+
+    return Boolean(data);
+  }
+
+  const handleSignIn = async () => {
+    const parsed = signInSchema.safeParse({
+      email: email.trim(),
+      password,
+    });
+
+    if (!parsed.success) {
+      setFieldErrors(getFieldErrors(parsed.error));
+      return;
+    }
+
+    setFieldErrors({});
+
+    try {
+      setBusy(true);
+      const mail = parsed.data.email.toLowerCase();
+      const registered = await isEmailRegistered(mail);
+      const { error } = await supabase.auth.signInWithPassword({
+        email: mail,
+        password: parsed.data.password,
+      });
+
+      if (error) {
+        if (!registered) {
+          Alert.alert(
+            "Not registered",
+            "This email is not registered. Please tap Sign Up first.",
+          );
+          return;
+        }
+
+        Alert.alert(
+          "Wrong password",
+          "The password is incorrect. Please try again, or tap Forgot Password.",
+        );
+        return;
+      }
+
+      router.replace("/");
+    } catch (error) {
+      logAndAlert(
+        "Sign in failed",
+        "Could not sign in. Please try again.",
+        error,
+      );
+    } finally {
+      setBusy(false);
     }
   };
 
-  const handleSignUp = () => {};
+  const handleSignUp = async () => {
+    const name = username.trim();
+    const mail = email.trim().toLowerCase();
+    const parsed = signUpSchema.safeParse({
+      username: name,
+      email: mail,
+      password,
+    });
 
-  const handleForgotPassword = () => {
-    if (!email.trim()) {
-      Alert.alert(
-        "Forgot Password",
-        "Please enter your username or email first.",
-      );
+    if (!parsed.success) {
+      setFieldErrors(getFieldErrors(parsed.error));
       return;
     }
 
-    Alert.alert("Forgot Password", `Password reset requested for ${email}.`);
+    setFieldErrors({});
+
+    try {
+      setBusy(true);
+      const { data, error } = await supabase.auth.signUp({
+        email: mail,
+        password,
+        options: { data: { username: name } },
+      });
+
+      if (error) {
+        const alreadyRegistered = error.message.toLowerCase().includes("already");
+        Alert.alert(
+          alreadyRegistered ? "Already registered" : "Sign up failed",
+          alreadyRegistered
+            ? "This email is already registered. Please tap Sign In."
+            : "Could not create your account. Please try again.",
+        );
+        if (!alreadyRegistered) {
+          console.error("Sign up failed", error.message);
+        }
+        return;
+      }
+
+      if (data.session) {
+        await supabase.auth.setSession({
+          access_token: data.session.access_token,
+          refresh_token: data.session.refresh_token,
+        });
+      }
+
+      if (data.user) {
+        await saveProfile(data.user.id, name, mail);
+      }
+
+      router.replace("/");
+    } catch (error) {
+      logAndAlert(
+        "Sign up failed",
+        "Could not create your account. Please try again.",
+        error,
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleForgotPassword = async () => {
+    if (!email.trim()) {
+      Alert.alert("Forgot Password", "Please enter your email first.");
+      return;
+    }
+
+    try {
+      setBusy(true);
+      const { error } = await supabase.auth.resetPasswordForEmail(email.trim());
+
+      if (error) {
+        logAndAlert(
+          "Forgot Password",
+          "Could not send a reset email. Use an email you can open, and make sure this account is registered.",
+          error,
+        );
+        return;
+      }
+
+      Alert.alert(
+        "Forgot Password",
+        `If an account exists for ${email.trim()}, a reset email will be sent.`,
+      );
+    } catch (error) {
+      logAndAlert(
+        "Forgot Password",
+        "Could not send a reset email. Please try again.",
+        error,
+      );
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -64,44 +275,76 @@ export default function AccountScreen() {
         >
           <TabHeader title="Login" />
 
-          {/* Account Form */}
           <View style={styles.content}>
-            {/* Username / Email */}
             <View style={styles.inputGroup}>
               <View style={styles.labelRow}>
                 <Ionicons name="person-outline" size={16} color="#00B9B9" />
-                <Text style={styles.label}>Username or Email</Text>
+                <Text style={styles.label}>Username</Text>
               </View>
-
               <TextInput
                 style={[styles.inputShell, styles.textInput]}
-                placeholder="Enter your username or email"
+                placeholder="Needed for Sign Up"
                 placeholderTextColor={COLORS.placeholder}
-                value={email}
-                onChangeText={setEmail}
+                value={username}
+                onChangeText={(text) => {
+                  setUsername(text);
+                  setFieldErrors((current) => ({ ...current, username: undefined }));
+                }}
                 autoCapitalize="none"
                 autoCorrect={false}
+                editable={!busy}
               />
+              {fieldErrors.username ? (
+                <Text style={styles.errorText}>{fieldErrors.username}</Text>
+              ) : null}
             </View>
 
-            {/* Password */}
             <View style={styles.inputGroup}>
               <View style={styles.labelRow}>
-                <Ionicons name="person-outline" size={16} color="#8535C7" />
+                <Ionicons name="mail-outline" size={16} color="#00B9B9" />
+                <Text style={styles.label}>Email</Text>
+              </View>
+              <TextInput
+                style={[styles.inputShell, styles.textInput]}
+                placeholder="Enter your email"
+                placeholderTextColor={COLORS.placeholder}
+                value={email}
+                onChangeText={(text) => {
+                  setEmail(text);
+                  setFieldErrors((current) => ({ ...current, email: undefined }));
+                }}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoCorrect={false}
+                editable={!busy}
+              />
+              {fieldErrors.email ? (
+                <Text style={styles.errorText}>{fieldErrors.email}</Text>
+              ) : null}
+            </View>
+
+            <View style={styles.inputGroup}>
+              <View style={styles.labelRow}>
+                <Ionicons name="lock-closed-outline" size={16} color="#8535C7" />
                 <Text style={styles.label}>Password</Text>
               </View>
-
               <View style={[styles.inputShell, styles.passwordContainer]}>
                 <TextInput
                   style={styles.passwordInput}
                   placeholder="Enter your password"
                   placeholderTextColor={COLORS.placeholder}
                   value={password}
-                  onChangeText={setPassword}
+                  onChangeText={(text) => {
+                    setPassword(text);
+                    setFieldErrors((current) => ({
+                      ...current,
+                      password: undefined,
+                    }));
+                  }}
                   secureTextEntry={!showPassword}
                   autoCapitalize="none"
+                  editable={!busy}
                 />
-
                 <Pressable
                   onPress={() => setShowPassword(!showPassword)}
                   hitSlop={10}
@@ -113,14 +356,18 @@ export default function AccountScreen() {
                   />
                 </Pressable>
               </View>
+              {fieldErrors.password ? (
+                <Text style={styles.errorText}>{fieldErrors.password}</Text>
+              ) : null}
             </View>
 
-            {/* Sign Up / Sign In */}
             <View style={styles.buttonRow}>
               <Pressable
+                disabled={busy}
                 style={({ pressed }) => [
                   styles.signUpButton,
                   pressed && styles.pressed,
+                  busy && styles.busy,
                 ]}
                 onPress={handleSignUp}
               >
@@ -128,9 +375,11 @@ export default function AccountScreen() {
               </Pressable>
 
               <Pressable
+                disabled={busy}
                 style={({ pressed }) => [
                   styles.signInButton,
                   pressed && styles.pressed,
+                  busy && styles.busy,
                 ]}
                 onPress={handleSignIn}
               >
@@ -150,8 +399,8 @@ export default function AccountScreen() {
               </Pressable>
             </View>
 
-            {/* Forgot Password */}
             <Pressable
+              disabled={busy}
               style={styles.forgotButton}
               onPress={handleForgotPassword}
             >
@@ -176,8 +425,6 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     paddingBottom: 20,
   },
-
-  // Form
   content: {
     flex: 1,
     paddingHorizontal: 41,
@@ -222,8 +469,6 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: COLORS.inputText,
   },
-
-  // Buttons
   buttonRow: {
     flexDirection: "row",
     gap: 14,
@@ -271,8 +516,9 @@ const styles = StyleSheet.create({
     opacity: 0.8,
     transform: [{ scale: 0.97 }],
   },
-
-  // Forgot Password
+  busy: {
+    opacity: 0.6,
+  },
   forgotButton: {
     alignSelf: "center",
     marginTop: 74,
@@ -282,5 +528,11 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: "800",
     textDecorationLine: "underline",
+  },
+  errorText: {
+    marginTop: 8,
+    color: "#C62828",
+    fontSize: 13,
+    fontWeight: "700",
   },
 });
