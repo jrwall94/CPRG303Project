@@ -15,7 +15,7 @@ import { router } from "expo-router";
 const GAME_ROUTES = {
   1: "/game1",
   2: "/dogQuiz",
-  3: "/game3",
+  3: "/targetPractice",
   4: "/game4",
 } as const;
 
@@ -35,7 +35,7 @@ const games = [
   },
   {
     id: 3,
-    title: "Game 3",
+    title: "Target Practice",
     emoji: "🎯",
     colors: ["#DC528B", "#A12CB2", "#555CEB"] as const,
   },
