@@ -38,7 +38,7 @@ export default function CoinGame({ title }: GamePlaceholderProps) {
           <Text style={styles.score}>{score}</Text>
         </View>
         <View>
-        {flip=='' ?<View></View>:flip=='tails' ? <Image/>: <Image/>}
+        {flip=='' ?<View></View>:flip=='tails' ? <Image source={require('../images/tails.jpg')}/>: <Image source={require('../images/heads.jpg')}/>}
         {flip=='' ? <Text>Make your choice</Text>:<Text>The coin landed on {flip}</Text>}
         </View>       
         <View style={styles.buttons}>
