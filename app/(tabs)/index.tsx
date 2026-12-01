@@ -13,7 +13,7 @@ import { router } from "expo-router";
 
 //TODO: Change game names to be more descriptive and add the new names here
 const GAME_ROUTES = {
-  1: "/game1",
+  1: "/coinGame",
   2: "/dogQuiz",
   3: "/targetPractice",
   4: "/game4",
@@ -23,7 +23,7 @@ const GAME_ROUTES = {
 const games = [
   {
     id: 1,
-    title: "Game 1",
+    title: "Coin Game",
     emoji: "🎮",
     colors: ["#8436CB", "#535EEB", "#08B5BC"] as const,
   },
