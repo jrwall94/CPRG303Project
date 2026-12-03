@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import {
   View,
   Text,
@@ -6,71 +6,93 @@ import {
   ScrollView,
   Pressable,
   useWindowDimensions,
+  ActivityIndicator,
+  RefreshControl,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@react-native-vector-icons/ionicons";
-import { router, useLocalSearchParams } from "expo-router";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import TabHeader from "../../components/tabHeader";
 import { COLORS } from "../../constants/colors";
-
-//TODO: Get the games and scores from the database, then delete mock data
-const games = ["Game 1", "Game 2", "Game 3", "Game 4"] as const;
-type Game = (typeof games)[number];
-
-function getGameFromParam(value: string | string[] | undefined): Game | undefined {
-  const game = Array.isArray(value) ? value[0] : value;
-  return games.find((candidate) => candidate === game);
-}
+import { supabase } from "../../lib/supabase";
 
 type PlayerScore = {
   name: string;
   score: number;
 };
 
-const scoresByGame: Record<Game, PlayerScore[]> = {
-  "Game 1": [
-    { name: "jonw", score: 1000 },
-    { name: "miya", score: 999 },
-    { name: "alex", score: 888 },
-    { name: "madelaine", score: 850 },
-    { name: "nathan", score: 820 },
-    { name: "alex", score: 790 },
-    { name: "emma", score: 750 },
-    { name: "james", score: 720 },
-    { name: "lucy", score: 680 },
-    { name: "noah", score: 650 },
-  ],
-  "Game 2": [
-    { name: "jonw", score: 1250 },
-    { name: "alex", score: 1135 },
-    { name: "miya", score: 1040 },
-    { name: "madelaine", score: 980 },
-    { name: "nathan", score: 915 },
-  ],
-  "Game 3": [
-    { name: "jonw", score: 950 },
-    { name: "alex", score: 875 },
-    { name: "miya", score: 1100 },
-    { name: "madelaine", score: 1025 },
-    { name: "nathan", score: 930 },
-  ],
-  "Game 4": [
-    { name: "jonw", score: 1430 },
-    { name: "alex", score: 1600 },
-    { name: "miya", score: 1330 },
-    { name: "madelaine", score: 1490 },
-    { name: "nathan", score: 1280 },
-  ],
+type ScoreRow = {
+  game_name: string;
+  score: number;
+  profiles: { username: string } | { username: string }[] | null;
 };
+
+function getParam(value: string | string[] | undefined): string | undefined {
+  return Array.isArray(value) ? value[0] : value;
+}
 
 export default function LeaderboardScreen() {
   const { width } = useWindowDimensions();
 
   const { game: gameParam } = useLocalSearchParams<{ game?: string }>();
-  const selectedGame = getGameFromParam(gameParam) ?? "Game 1";
   const [dropdownOpen, setDropdownOpen] = useState(false);
 
-  const players = [...scoresByGame[selectedGame]]
+  const [scoresByGame, setScoresByGame] = useState<Record<string, PlayerScore[]>>({});
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const fetchScores = async () => {
+    setError(null);
+
+    const { data, error } = await supabase
+      .from("scores")
+      .select("game_name, score, profiles(username)")
+      .order("score", { ascending: false });
+
+    if (error) {
+      setError(error.message);
+      return;
+    }
+
+    const grouped: Record<string, Map<string, number>> = {};
+    (data as ScoreRow[]).forEach((row) => {
+      const profile = Array.isArray(row.profiles) ? row.profiles[0] : row.profiles;
+      const name = profile?.username ?? "unknown";
+
+      grouped[row.game_name] ??= new Map();
+      const best = grouped[row.game_name].get(name);
+      if (best === undefined || row.score > best) {
+        grouped[row.game_name].set(name, row.score);
+      }
+    });
+
+    const result: Record<string, PlayerScore[]> = {};
+    Object.entries(grouped).forEach(([game, players]) => {
+      result[game] = [...players].map(([name, score]) => ({ name, score }));
+    });
+
+    setScoresByGame(result);
+  };
+
+  useFocusEffect(
+    useCallback(() => {
+      fetchScores().finally(() => setLoading(false));
+    }, []),
+  );
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await fetchScores();
+    setRefreshing(false);
+  };
+
+  const games = Object.keys(scoresByGame).sort((a, b) => a.localeCompare(b));
+  const requestedGame = getParam(gameParam);
+  const selectedGame =
+    requestedGame && games.includes(requestedGame) ? requestedGame : games[0];
+
+  const players = [...(selectedGame ? scoresByGame[selectedGame] : [])]
     .sort((first, second) => second.score - first.score)
     .map((player, index) => ({ ...player, rank: index + 1 }));
 
@@ -102,120 +124,151 @@ export default function LeaderboardScreen() {
     },
   ];
 
+  if (loading) {
+    return (
+      <SafeAreaView style={styles.container} edges={["left", "right"]}>
+        <TabHeader title="Highscores" />
+        <View style={styles.center}>
+          <ActivityIndicator size="large" color="#6336B9" />
+        </View>
+      </SafeAreaView>
+    );
+  }
+
   return (
     <SafeAreaView style={styles.container} edges={["left", "right"]}>
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+        }
       >
         <TabHeader title="Highscores" />
 
         {/* Content */}
         <View style={styles.content}>
-          {/* Game Selector */}
-          <Text style={styles.selectLabel}>Select game</Text>
+          {error ? (
+            <Text style={styles.message}>Couldn't load scores: {error}</Text>
+          ) : games.length === 0 ? (
+            <Text style={styles.message}>No scores yet. Go play a game!</Text>
+          ) : (
+            <>
+              {/* Game Selector */}
+              <Text style={styles.selectLabel}>Select game</Text>
 
-          <Pressable
-            style={styles.gameSelector}
-            onPress={() => setDropdownOpen(!dropdownOpen)}
-          >
-            <View style={styles.selectedGame}>
-              <Text style={styles.gameIcon}>🎮</Text>
-              <Text style={styles.gameName}>{selectedGame}</Text>
-            </View>
-
-            <Ionicons
-              name={dropdownOpen ? "chevron-up" : "chevron-down"}
-              size={18}
-              color="#6336B9"
-            />
-          </Pressable>
-
-          {dropdownOpen && (
-            <View style={styles.dropdown}>
-              {games.map((game) => (
-                <Pressable
-                  key={game}
-                  style={styles.dropdownItem}
-                  onPress={() => {
-                    router.setParams({ game });
-                    setDropdownOpen(false);
-                  }}
-                >
-                  <Text
-                    style={[
-                      styles.dropdownText,
-                      selectedGame === game && styles.selectedDropdownText,
-                    ]}
-                  >
-                    {game}
-                  </Text>
-
-                  {selectedGame === game && (
-                    <Ionicons name="checkmark" size={18} color="#6336B9" />
-                  )}
-                </Pressable>
-              ))}
-            </View>
-          )}
-
-          {/* Podium */}
-          <View style={styles.podium}>
-            {podiumPlaces.map(
-              ({ player, rank, medal, avatar, score, block }) => (
-                <View
-                  key={rank}
-                  style={[styles.podiumColumn, { width: podiumWidth }]}
-                >
-                  <View style={[styles.avatar, avatar]}>
-                    <Text style={styles.avatarText}>
-                      {player.name[0].toUpperCase()}
-                    </Text>
-                  </View>
-
-                  <Text style={styles.medal}>{medal}</Text>
-                  <Text style={styles.playerName}>{player.name}</Text>
-                  <Text style={[styles.playerScore, score]}>
-                    {player.score.toLocaleString()}
-                  </Text>
-
-                  <View style={[styles.podiumBlock, block]}>
-                    <Text style={styles.podiumNumber}>{rank}</Text>
-                  </View>
-                </View>
-              ),
-            )}
-          </View>
-
-          {/* All Rankings */}
-          <View style={styles.rankingsHeader}>
-            <Text style={styles.rankingsTitle}>All Rankings</Text>
-            <Text style={styles.playerCount}>
-              {players.length} PLAYERS
-            </Text>
-          </View>
-
-          <View style={styles.rankingsList}>
-            {players.map((player) => (
-              <View key={player.rank} style={styles.rankingRow}>
-                <View style={styles.rankNumber}>
-                  <Text style={styles.rankText}>{player.rank}</Text>
+              <Pressable
+                style={styles.gameSelector}
+                onPress={() => setDropdownOpen(!dropdownOpen)}
+              >
+                <View style={styles.selectedGame}>
+                  <Text style={styles.gameIcon}>🎮</Text>
+                  <Text style={styles.gameName}>{selectedGame}</Text>
                 </View>
 
-                <View style={styles.rankingAvatar}>
-                  <Text style={styles.rankingAvatarText}>
-                    {player.name[0].toUpperCase()}
-                  </Text>
+                <Ionicons
+                  name={dropdownOpen ? "chevron-up" : "chevron-down"}
+                  size={18}
+                  color="#6336B9"
+                />
+              </Pressable>
+
+              {dropdownOpen && (
+                <View style={styles.dropdown}>
+                  {games.map((game) => (
+                    <Pressable
+                      key={game}
+                      style={styles.dropdownItem}
+                      onPress={() => {
+                        router.setParams({ game });
+                        setDropdownOpen(false);
+                      }}
+                    >
+                      <Text
+                        style={[
+                          styles.dropdownText,
+                          selectedGame === game && styles.selectedDropdownText,
+                        ]}
+                      >
+                        {game}
+                      </Text>
+
+                      {selectedGame === game && (
+                        <Ionicons name="checkmark" size={18} color="#6336B9" />
+                      )}
+                    </Pressable>
+                  ))}
                 </View>
+              )}
 
-                <Text style={styles.rankingName}>{player.name}</Text>
+              {/* Podium */}
+              <View style={styles.podium}>
+                {podiumPlaces.map(
+                  ({ player, rank, medal, avatar, score, block }) => (
+                    <View
+                      key={rank}
+                      style={[styles.podiumColumn, { width: podiumWidth }]}
+                    >
+                      {/* Empty spot if fewer than 3 players */}
+                      {player ? (
+                        <>
+                          <View style={[styles.avatar, avatar]}>
+                            <Text style={styles.avatarText}>
+                              {player.name[0].toUpperCase()}
+                            </Text>
+                          </View>
 
-                <Text style={styles.rankingScore}>
-                  {player.score.toLocaleString()}
+                          <Text style={styles.medal}>{medal}</Text>
+                          <Text style={styles.playerName} numberOfLines={1}>
+                            {player.name}
+                          </Text>
+                          <Text style={[styles.playerScore, score]}>
+                            {player.score.toLocaleString()}
+                          </Text>
+                        </>
+                      ) : (
+                        <Text style={styles.emptySpot}>—</Text>
+                      )}
+
+                      <View style={[styles.podiumBlock, block]}>
+                        <Text style={styles.podiumNumber}>{rank}</Text>
+                      </View>
+                    </View>
+                  ),
+                )}
+              </View>
+
+              {/* All Rankings */}
+              <View style={styles.rankingsHeader}>
+                <Text style={styles.rankingsTitle}>All Rankings</Text>
+                <Text style={styles.playerCount}>
+                  {players.length} {players.length === 1 ? "PLAYER" : "PLAYERS"}
                 </Text>
               </View>
-            ))}
-          </View>
+
+              <View style={styles.rankingsList}>
+                {players.map((player) => (
+                  <View key={player.rank} style={styles.rankingRow}>
+                    <View style={styles.rankNumber}>
+                      <Text style={styles.rankText}>{player.rank}</Text>
+                    </View>
+
+                    <View style={styles.rankingAvatar}>
+                      <Text style={styles.rankingAvatarText}>
+                        {player.name[0].toUpperCase()}
+                      </Text>
+                    </View>
+
+                    <Text style={styles.rankingName}>{player.name}</Text>
+
+                    <Text style={styles.rankingScore}>
+                      {player.score.toLocaleString()}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            </>
+          )}
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -226,6 +279,23 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: COLORS.screenBackground,
+  },
+  center: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  message: {
+    fontSize: 16,
+    fontWeight: "700",
+    color: COLORS.label,
+    textAlign: "center",
+    marginTop: 40,
+  },
+  emptySpot: {
+    fontSize: 24,
+    color: "#C7CFD9",
+    marginBottom: 8,
   },
   scrollContent: {
     paddingBottom: 24,
