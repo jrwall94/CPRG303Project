@@ -1,4 +1,11 @@
-import { Alert, Pressable, StatusBar, StyleSheet, Text, View } from "react-native";
+import {
+  Alert,
+  Pressable,
+  StatusBar,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -18,15 +25,15 @@ export default function GameHeader({ title, score }: GameHeaderProps) {
   const insets = useSafeAreaInsets();
 
   const [session, setSession] = useState<Session | null>(null);
-    
-    useEffect(() => {
-      supabase.auth.getSession().then(({ data }) => setSession(data.session));
-      const { data: listener } = supabase.auth.onAuthStateChange(
-        (_event, nextSession) => setSession(nextSession),
-      );
-  
-      return () => listener.subscription.unsubscribe();
-    }, []);
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => setSession(data.session));
+    const { data: listener } = supabase.auth.onAuthStateChange(
+      (_event, nextSession) => setSession(nextSession),
+    );
+
+    return () => listener.subscription.unsubscribe();
+  }, []);
 
   async function handleBack() {
     try {
