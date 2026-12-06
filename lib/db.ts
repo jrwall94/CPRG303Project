@@ -1,27 +1,22 @@
 import { supabase } from "./supabase";
-import type { Session } from "@supabase/supabase-js";
 
 export type GameScore = {
   game_name: string;
   score: number;
-  session: Session;
 };
 
 export async function getUserName(
   userId: string,
-) {
+): Promise<string | null> {
   const { data, error } = await supabase
     .from("profiles")
-    .select(
-      `
-      username
-    `,
-    )
-    .eq("id", userId);
+    .select("username")
+    .eq("id", userId)
+    .maybeSingle();
 
   if (error) throw error;
 
-  return data[0].username;
+  return data?.username ?? null;
 }
 
 export async function getGameScores(
@@ -46,34 +41,37 @@ export async function getGameScores(
 export async function postScores(
   gameName: string,
   score: number,
-  session: Session | null,
-) {
-    
-  if (session == null) {
-      return null;
-  }
-  const user = session?.user;
-
-  const { data, count } = await supabase
-  .from("scores")
-  .select(
-    `
-    score
-    `,
-  ).eq("user_id", user.id)
-  .eq("game_name", gameName);
-  
-  if(count == null) {
-    const { error } = await supabase
-    .from("scores")
-    .insert([{user_id: user.id, game_name: gameName, score: score}]);
+  userId: string | null,
+): Promise<void> {
+  if (!userId) {
+    return;
   }
 
-  if(data != null && data[0].score < score){
-    const { error } = await supabase
+  const { data, error: selectError } = await supabase
     .from("scores")
-    .update({ score: score })
-    .eq("user_id", user.id)
-    .eq("game_name", gameName);
+    .select("score")
+    .eq("user_id", userId)
+    .eq("game_name", gameName)
+    .maybeSingle();
+
+  if (selectError) throw selectError;
+
+  if (!data) {
+    const { error: insertError } = await supabase
+      .from("scores")
+      .insert({ user_id: userId, game_name: gameName, score });
+
+    if (insertError) throw insertError;
+    return;
+  }
+
+  if (typeof data.score === "number" && data.score < score) {
+    const { error: updateError } = await supabase
+      .from("scores")
+      .update({ score })
+      .eq("user_id", userId)
+      .eq("game_name", gameName);
+
+    if (updateError) throw updateError;
   }
 }

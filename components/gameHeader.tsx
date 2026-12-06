@@ -1,4 +1,4 @@
-import { Pressable, StatusBar, StyleSheet, Text, View } from "react-native";
+import { Alert, Pressable, StatusBar, StyleSheet, Text, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -27,10 +27,34 @@ export default function GameHeader({ title, score }: GameHeaderProps) {
       return () => listener.subscription.unsubscribe();
     }, []);
 
-  function handleBack(){
-    postScores(title, score, session);
-    router.back();
-  };
+  async function handleBack() {
+    try {
+      await postScores(title, score, session?.user.id ?? null);
+      router.back();
+    } catch (error) {
+      console.error("Could not save game score", error);
+      Alert.alert(
+        "Score not saved",
+        "Could not save your score. Please try again.",
+      );
+    }
+  }
+
+  async function handleLeaderboard() {
+    try {
+      await postScores(title, score, session?.user.id ?? null);
+      router.navigate({
+        pathname: "/leaderboard",
+        params: { game: title },
+      });
+    } catch (error) {
+      console.error("Could not save game score", error);
+      Alert.alert(
+        "Score not saved",
+        "Could not save your score. Please try again.",
+      );
+    }
+  }
 
   return (
     <>
@@ -62,12 +86,7 @@ export default function GameHeader({ title, score }: GameHeaderProps) {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Open leaderboard"
-            onPress={() =>
-              router.navigate({
-                pathname: "/leaderboard",
-                params: { game: title },
-              })
-            }
+            onPress={handleLeaderboard}
             style={({ pressed }) => [
               styles.controlButton,
               pressed && styles.pressed,

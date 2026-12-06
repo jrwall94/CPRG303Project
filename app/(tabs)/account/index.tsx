@@ -1,4 +1,3 @@
-//TODO: Lock this page behind AuthGuard
 import { View, Text, StyleSheet, ScrollView, Pressable } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
@@ -8,16 +7,14 @@ import { supabase } from "../../../lib/supabase";
 import { useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 
-import { getUserName } from "@/lib/db";
-import { getGameScores } from "@/lib/db";
-import { GameScore } from "@/lib/db";
+import { getGameScores, getUserName, type GameScore } from "@/lib/db";
 import { router } from "expo-router";
 
 const GRADIENT = ["#7837C9", "#476CEB", "#08B6B9"] as const;
 
 export default function AccountScreen() {
   const [session, setSession] = useState<Session | null>(null);
-  const [username, setUsername] = useState<String>();
+  const [username, setUsername] = useState<string | null>(null);
   const [scores, setScores] = useState<GameScore[]>([]);
   
   useEffect(() => {
@@ -28,45 +25,43 @@ export default function AccountScreen() {
 
     return () => listener.subscription.unsubscribe();
   }, []);
-  
-  const user = session?.user;
-  if (user != null) {
-          const username = getUserName(user.id);
+      useEffect(() => {
+        const userId = session?.user.id;
+        if (!userId) {
+          return;
         }
 
-  async function loadScores(){
-      if (session == null) {
-          return [];
-        }
-    const user = session?.user;
-    const scores = await getGameScores(user.id)
-    setScores(scores);
-  }
-  loadScores();
+        let cancelled = false;
 
-  async function loadUsername(){
-      if (session == null) {
-          return [];
-        }
-    const user = session?.user;
-    const name = await getUserName(user.id);
-    setUsername(name);
-  }
-  loadUsername();
+        Promise.all([getUserName(userId), getGameScores(userId)])
+          .then(([name, userScores]) => {
+            if (!cancelled) {
+              setUsername(name);
+              setScores(userScores);
+            }
+          })
+          .catch((error) => {
+            console.error("Could not load account data", error);
+          });
 
-      if (session == null) {
-          const scores = null;
-        } else {
-          const scores = getGameScores(session.user.id);
-        }
+        return () => {
+          cancelled = true;
+        };
+      }, [session]);
 
-
-      const handleProfilePress = () =>{
-        router.navigate("/account/editProfile")
+      const handleProfilePress = () => {
+        router.navigate("/(tabs)/account/editProfile");
       };
-      
+
       async function onLogOut() {
-        const { error } = await supabase.auth.signOut()
+        const { error } = await supabase.auth.signOut();
+        if (error) {
+          console.error("Could not log out", error);
+          return;
+        }
+        setUsername(null);
+        setScores([]);
+        router.replace("/login");
       }
 
   return (
@@ -79,7 +74,7 @@ export default function AccountScreen() {
 
         {/* Account content */}
         <View style={styles.content}>
-          <Text style={styles.username}>{username}</Text>
+          <Text style={styles.username}>{username ?? "Guest"}</Text>
           <Text style={styles.sectionTitle}>Your scores</Text>
 
           <View style={styles.scoreList}>

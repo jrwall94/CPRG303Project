@@ -8,6 +8,7 @@ import {
   Pressable,
   KeyboardAvoidingView,
   Platform,
+  Alert,
 } from "react-native";
 
 import { LinearGradient } from "expo-linear-gradient";
@@ -21,39 +22,76 @@ import type { Session } from "@supabase/supabase-js";
 
 type FieldErrors = {
   username?: string;
-  email?: string;
-  password?: string;
 };
 
-
-export default function LoginScreen() {
+export default function EditProfileScreen() {
   const [session, setSession] = useState<Session | null>(null);
   const [username, setUsername] = useState("");
   const [busy, setBusy] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
 
   useEffect(() => {
-      supabase.auth.getSession().then(({ data }) => setSession(data.session));
-      const { data: listener } = supabase.auth.onAuthStateChange(
-        (_event, nextSession) => setSession(nextSession),
-      );
-  
-      return () => listener.subscription.unsubscribe();
-    }, []);
+    supabase.auth.getSession().then(({ data }) => setSession(data.session));
+    const { data: listener } = supabase.auth.onAuthStateChange(
+      (_event, nextSession) => setSession(nextSession),
+    );
+
+    return () => listener.subscription.unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    if (!session?.user.id) {
+      return;
+    }
+
+    supabase
+      .from("profiles")
+      .select("username")
+      .eq("id", session.user.id)
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (error) {
+          console.error("Could not load profile", error);
+          return;
+        }
+        setUsername(data?.username ?? "");
+      });
+  }, [session?.user.id]);
 
   const handleSubmit = async () => {
     const user = session?.user;
+    const nextUsername = username.trim();
 
-    if(user != null) {
-      const { error } = await supabase
-      .from("profiles")
-      .update({ username: username })
-      .eq("user_id", user.id);
+    if (!user) {
+      Alert.alert("Not signed in", "Please sign in again.");
+      return;
     }
-    router.navigate("/(tabs)/account/index")
-  }
 
+    if (nextUsername.length < 2 || nextUsername.length > 20) {
+      setFieldErrors({
+        username: "Username must be between 2 and 20 characters",
+      });
+      return;
+    }
 
+    setBusy(true);
+    setFieldErrors({});
+
+    const { error } = await supabase
+      .from("profiles")
+      .update({ username: nextUsername })
+      .eq("id", user.id);
+
+    setBusy(false);
+
+    if (error) {
+      console.error("Could not update profile", error);
+      Alert.alert("Update failed", "Could not save your profile.");
+      return;
+    }
+
+    router.back();
+  };
 
   return (
     <SafeAreaView style={styles.container} edges={["left", "right"]}>

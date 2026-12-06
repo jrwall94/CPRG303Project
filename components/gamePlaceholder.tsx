@@ -10,7 +10,7 @@ type GamePlaceholderProps = {
 export default function GamePlaceholder({ title }: GamePlaceholderProps) {
   return (
     <SafeAreaView style={styles.container} edges={["left", "right"]}>
-      <GameHeader title={title} />
+      <GameHeader title={title} score={0} />
       <View style={styles.content}>
         <Text style={styles.message}>Game coming soon.</Text>
       </View>
