@@ -2,36 +2,72 @@
 import { View, Text, StyleSheet, ScrollView, Pressable } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
-import TabHeader from "../../components/tabHeader";
-import { COLORS } from "../../constants/colors";
+import TabHeader from "../../../components/tabHeader";
+import { COLORS } from "../../../constants/colors";
+import { supabase } from "../../../lib/supabase";
+import { useEffect, useState } from "react";
+import type { Session } from "@supabase/supabase-js";
 
-type GameScore = {
-  title: string;
-  score: number;
-};
-
-type AccountScreenProps = {
-  username: string;
-  scores: GameScore[];
-};
-
-const DEFAULT_SCORES: GameScore[] = [
-  { title: "Game 1", score: 1000 },
-  { title: "Game 2", score: 321 },
-  { title: "Game 3", score: 840 },
-  { title: "Game 4", score: 950 },
-];
+import { getUserName } from "@/lib/db";
+import { getGameScores } from "@/lib/db";
+import { GameScore } from "@/lib/db";
+import { router } from "expo-router";
 
 const GRADIENT = ["#7837C9", "#476CEB", "#08B6B9"] as const;
 
-export default function AccountScreen({
-  //TODO: Get username from the login/auth and the scores for that user from the database
-  username = "jonw",
-  scores = DEFAULT_SCORES,
-}: AccountScreenProps) {
-  //TODO: Implement The Edit Profile and Log Out methods
-  function onEditProfile() {}
-  function onLogOut() {}
+export default function AccountScreen() {
+  const [session, setSession] = useState<Session | null>(null);
+  const [username, setUsername] = useState<String>();
+  const [scores, setScores] = useState<GameScore[]>([]);
+  
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => setSession(data.session));
+    const { data: listener } = supabase.auth.onAuthStateChange(
+      (_event, nextSession) => setSession(nextSession),
+    );
+
+    return () => listener.subscription.unsubscribe();
+  }, []);
+  
+  const user = session?.user;
+  if (user != null) {
+          const username = getUserName(user.id);
+        }
+
+  async function loadScores(){
+      if (session == null) {
+          return [];
+        }
+    const user = session?.user;
+    const scores = await getGameScores(user.id)
+    setScores(scores);
+  }
+  loadScores();
+
+  async function loadUsername(){
+      if (session == null) {
+          return [];
+        }
+    const user = session?.user;
+    const name = await getUserName(user.id);
+    setUsername(name);
+  }
+  loadUsername();
+
+      if (session == null) {
+          const scores = null;
+        } else {
+          const scores = getGameScores(session.user.id);
+        }
+
+
+      const handleProfilePress = () =>{
+        router.navigate("/account/editProfile")
+      };
+      
+      async function onLogOut() {
+        const { error } = await supabase.auth.signOut()
+      }
 
   return (
     <SafeAreaView style={styles.safeArea} edges={["left", "right"]}>
@@ -48,9 +84,9 @@ export default function AccountScreen({
 
           <View style={styles.scoreList}>
             {scores.map((item, index) => (
-              <View key={`${item.title}-${index}`} style={styles.scoreCard}>
+              <View key={`${item.game_name}-${index}`} style={styles.scoreCard}>
                 <View style={styles.scoreDetails}>
-                  <Text style={styles.gameTitle}>{item.title}</Text>
+                  <Text style={styles.gameTitle}>{item.game_name}</Text>
                   <Text style={styles.personalBest}>Personal best</Text>
                 </View>
                 <View style={styles.scoreValueWrap}>
@@ -65,7 +101,7 @@ export default function AccountScreen({
 
           <View style={styles.actions}>
             <Pressable
-              onPress={onEditProfile}
+              onPress={handleProfilePress}
               style={({ pressed }) => [
                 styles.actionButton,
                 pressed && styles.pressed,
