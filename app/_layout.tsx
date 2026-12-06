@@ -53,7 +53,7 @@ export default function RootLayoutNav() {
       <Stack.Screen name="coinGame" options={{ headerShown: false }} />
       <Stack.Screen name="dogQuiz" options={{ headerShown: false }} />
       <Stack.Screen name="targetPractice" options={{ headerShown: false }} />
-      <Stack.Screen name="game4" options={{ headerShown: false }} />
+      <Stack.Screen name="memoryMatch" options={{ headerShown: false }} />
       <Stack.Screen name="login" options={{ headerShown: false }} />
     </Stack>
   );

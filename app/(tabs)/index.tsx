@@ -16,7 +16,7 @@ const GAME_ROUTES = {
   1: "/coinGame",
   2: "/dogQuiz",
   3: "/targetPractice",
-  4: "/game4",
+  4: "/memoryMatch",
 } as const;
 
 //TODO: Replace the emojis and color gradients with images from the actual games
@@ -41,7 +41,7 @@ const games = [
   },
   {
     id: 4,
-    title: "Game 4",
+    title: "Memory Match",
     emoji: "🧩",
     colors: ["#F5A342", "#E45B82", "#9231C9"] as const,
   },
