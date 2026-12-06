@@ -129,7 +129,7 @@ export default function DogQuiz() {
 
   return (
     <SafeAreaView style={styles.container} edges={["left", "right"]}>
-      <GameHeader title="Dog Quiz" />
+      <GameHeader title="Dog Quiz" score={score}/>
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}

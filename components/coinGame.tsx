@@ -31,7 +31,7 @@ export default function CoinGame({ title }: GamePlaceholderProps) {
   }
   return (
     <SafeAreaView style={styles.container} edges={["left", "right"]}>
-      <GameHeader title={title} />
+      <GameHeader title={title}  score={score} />
       <View style={styles.content}>
         <Text style={styles.message}>How many coin flips can you predict?</Text>
         <View style={styles.scoreBG}>

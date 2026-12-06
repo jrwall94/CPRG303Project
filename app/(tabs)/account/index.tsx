@@ -1,37 +1,68 @@
-//TODO: Lock this page behind AuthGuard
 import { View, Text, StyleSheet, ScrollView, Pressable } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
-import TabHeader from "../../components/tabHeader";
-import { COLORS } from "../../constants/colors";
+import TabHeader from "../../../components/tabHeader";
+import { COLORS } from "../../../constants/colors";
+import { supabase } from "../../../lib/supabase";
+import { useEffect, useState } from "react";
+import type { Session } from "@supabase/supabase-js";
 
-type GameScore = {
-  title: string;
-  score: number;
-};
-
-type AccountScreenProps = {
-  username: string;
-  scores: GameScore[];
-};
-
-const DEFAULT_SCORES: GameScore[] = [
-  { title: "Game 1", score: 1000 },
-  { title: "Game 2", score: 321 },
-  { title: "Game 3", score: 840 },
-  { title: "Game 4", score: 950 },
-];
+import { getGameScores, getUserName, type GameScore } from "@/lib/db";
+import { router } from "expo-router";
 
 const GRADIENT = ["#7837C9", "#476CEB", "#08B6B9"] as const;
 
-export default function AccountScreen({
-  //TODO: Get username from the login/auth and the scores for that user from the database
-  username = "jonw",
-  scores = DEFAULT_SCORES,
-}: AccountScreenProps) {
-  //TODO: Implement The Edit Profile and Log Out methods
-  function onEditProfile() {}
-  function onLogOut() {}
+export default function AccountScreen() {
+  const [session, setSession] = useState<Session | null>(null);
+  const [username, setUsername] = useState<string | null>(null);
+  const [scores, setScores] = useState<GameScore[]>([]);
+  
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => setSession(data.session));
+    const { data: listener } = supabase.auth.onAuthStateChange(
+      (_event, nextSession) => setSession(nextSession),
+    );
+
+    return () => listener.subscription.unsubscribe();
+  }, []);
+      useEffect(() => {
+        const userId = session?.user.id;
+        if (!userId) {
+          return;
+        }
+
+        let cancelled = false;
+
+        Promise.all([getUserName(userId), getGameScores(userId)])
+          .then(([name, userScores]) => {
+            if (!cancelled) {
+              setUsername(name);
+              setScores(userScores);
+            }
+          })
+          .catch((error) => {
+            console.error("Could not load account data", error);
+          });
+
+        return () => {
+          cancelled = true;
+        };
+      }, [session]);
+
+      const handleProfilePress = () => {
+        router.navigate("/(tabs)/account/editProfile");
+      };
+
+      async function onLogOut() {
+        const { error } = await supabase.auth.signOut();
+        if (error) {
+          console.error("Could not log out", error);
+          return;
+        }
+        setUsername(null);
+        setScores([]);
+        router.replace("/login");
+      }
 
   return (
     <SafeAreaView style={styles.safeArea} edges={["left", "right"]}>
@@ -43,14 +74,14 @@ export default function AccountScreen({
 
         {/* Account content */}
         <View style={styles.content}>
-          <Text style={styles.username}>{username}</Text>
+          <Text style={styles.username}>{username ?? "Guest"}</Text>
           <Text style={styles.sectionTitle}>Your scores</Text>
 
           <View style={styles.scoreList}>
             {scores.map((item, index) => (
-              <View key={`${item.title}-${index}`} style={styles.scoreCard}>
+              <View key={`${item.game_name}-${index}`} style={styles.scoreCard}>
                 <View style={styles.scoreDetails}>
-                  <Text style={styles.gameTitle}>{item.title}</Text>
+                  <Text style={styles.gameTitle}>{item.game_name}</Text>
                   <Text style={styles.personalBest}>Personal best</Text>
                 </View>
                 <View style={styles.scoreValueWrap}>
@@ -65,7 +96,7 @@ export default function AccountScreen({
 
           <View style={styles.actions}>
             <Pressable
-              onPress={onEditProfile}
+              onPress={handleProfilePress}
               style={({ pressed }) => [
                 styles.actionButton,
                 pressed && styles.pressed,

@@ -1,15 +1,60 @@
-import { Pressable, StatusBar, StyleSheet, Text, View } from "react-native";
+import { Alert, Pressable, StatusBar, StyleSheet, Text, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { COLORS, HEADER_GRADIENT } from "../constants/colors";
+import { postScores } from "@/lib/db";
+import { supabase } from "@/lib/supabase";
+import { useEffect, useState } from "react";
+import type { Session } from "@supabase/supabase-js";
 
 type GameHeaderProps = {
   title: string;
+  score: number;
 };
 
-export default function GameHeader({ title }: GameHeaderProps) {
+export default function GameHeader({ title, score }: GameHeaderProps) {
   const insets = useSafeAreaInsets();
+
+  const [session, setSession] = useState<Session | null>(null);
+    
+    useEffect(() => {
+      supabase.auth.getSession().then(({ data }) => setSession(data.session));
+      const { data: listener } = supabase.auth.onAuthStateChange(
+        (_event, nextSession) => setSession(nextSession),
+      );
+  
+      return () => listener.subscription.unsubscribe();
+    }, []);
+
+  async function handleBack() {
+    try {
+      await postScores(title, score, session?.user.id ?? null);
+      router.back();
+    } catch (error) {
+      console.error("Could not save game score", error);
+      Alert.alert(
+        "Score not saved",
+        "Could not save your score. Please try again.",
+      );
+    }
+  }
+
+  async function handleLeaderboard() {
+    try {
+      await postScores(title, score, session?.user.id ?? null);
+      router.navigate({
+        pathname: "/leaderboard",
+        params: { game: title },
+      });
+    } catch (error) {
+      console.error("Could not save game score", error);
+      Alert.alert(
+        "Score not saved",
+        "Could not save your score. Please try again.",
+      );
+    }
+  }
 
   return (
     <>
@@ -27,7 +72,7 @@ export default function GameHeader({ title }: GameHeaderProps) {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Go back"
-            onPress={() => router.back()}
+            onPress={() => handleBack()}
             style={({ pressed }) => [
               styles.controlButton,
               pressed && styles.pressed,
@@ -41,12 +86,7 @@ export default function GameHeader({ title }: GameHeaderProps) {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Open leaderboard"
-            onPress={() =>
-              router.navigate({
-                pathname: "/leaderboard",
-                params: { game: title },
-              })
-            }
+            onPress={handleLeaderboard}
             style={({ pressed }) => [
               styles.controlButton,
               pressed && styles.pressed,

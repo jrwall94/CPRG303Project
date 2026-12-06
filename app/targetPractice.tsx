@@ -271,7 +271,7 @@ export default function Game3() {
 
   return (
     <SafeAreaView style={styles.container} edges={["left", "right"]}>
-      <GameHeader title="Target Practice" />
+      <GameHeader title="Target Practice" score={score} />
 
       <TargetStatus score={score} timeLeft={timeLeft} />
 
