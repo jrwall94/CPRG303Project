@@ -4,11 +4,11 @@ import { LinearGradient } from "expo-linear-gradient";
 import TabHeader from "../../../components/tabHeader";
 import { COLORS } from "../../../constants/colors";
 import { supabase } from "../../../lib/supabase";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 
 import { getGameScores, getUserName, type GameScore } from "@/lib/db";
-import { router } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 
 const GRADIENT = ["#7837C9", "#476CEB", "#08B6B9"] as const;
 
@@ -25,44 +25,46 @@ export default function AccountScreen() {
 
     return () => listener.subscription.unsubscribe();
   }, []);
-      useEffect(() => {
-        const userId = session?.user.id;
-        if (!userId) {
-          return;
-        }
-
-        let cancelled = false;
-
-        Promise.all([getUserName(userId), getGameScores(userId)])
-          .then(([name, userScores]) => {
-            if (!cancelled) {
-              setUsername(name);
-              setScores(userScores);
-            }
-          })
-          .catch((error) => {
-            console.error("Could not load account data", error);
-          });
-
-        return () => {
-          cancelled = true;
-        };
-      }, [session]);
-
-      const handleProfilePress = () => {
-        router.navigate("/(tabs)/account/editProfile");
-      };
-
-      async function onLogOut() {
-        const { error } = await supabase.auth.signOut();
-        if (error) {
-          console.error("Could not log out", error);
-          return;
-        }
-        setUsername(null);
-        setScores([]);
-        router.replace("/login");
+  useFocusEffect(
+    useCallback(() => {
+      const userId = session?.user.id;
+      if (!userId) {
+        return;
       }
+
+      let cancelled = false;
+
+      Promise.all([getUserName(userId), getGameScores(userId)])
+        .then(([name, userScores]) => {
+          if (!cancelled) {
+            setUsername(name);
+            setScores(userScores);
+          }
+        })
+        .catch((error) => {
+          console.error("Could not load account data", error);
+        });
+
+      return () => {
+        cancelled = true;
+      };
+    }, [session?.user.id]),
+  );
+
+  const handleProfilePress = () => {
+    router.navigate("/(tabs)/account/editProfile");
+  };
+
+  async function onLogOut() {
+    const { error } = await supabase.auth.signOut();
+    if (error) {
+      console.error("Could not log out", error);
+      return;
+    }
+    setUsername(null);
+    setScores([]);
+    router.replace("/login");
+  }
 
   return (
     <SafeAreaView style={styles.safeArea} edges={["left", "right"]}>
@@ -70,7 +72,7 @@ export default function AccountScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        <TabHeader title="Account" />
+        <TabHeader title="Account" showLogo={false} />
 
         {/* Account content */}
         <View style={styles.content}>

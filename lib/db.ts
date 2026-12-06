@@ -75,3 +75,14 @@ export async function postScores(
     if (updateError) throw updateError;
   }
 }
+
+export async function postCurrentUserScore(
+  gameName: string,
+  score: number,
+): Promise<void> {
+  const { data, error } = await supabase.auth.getSession();
+
+  if (error) throw error;
+
+  await postScores(gameName, score, data.session?.user.id ?? null);
+}

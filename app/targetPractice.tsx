@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Animated, LayoutChangeEvent, StyleSheet, View } from "react-native";
+import {
+  Alert,
+  Animated,
+  LayoutChangeEvent,
+  StyleSheet,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import GameHeader from "../components/gameHeader";
@@ -11,6 +17,7 @@ import TargetCountdown from "../components/targetCountdown";
 import TargetResultCard from "../components/targetResultCard";
 import TargetStatus from "../components/targetStatus";
 import { COLORS } from "../constants/colors";
+import { postCurrentUserScore } from "../lib/db";
 
 const GAME_DURATION = 30;
 const COUNTDOWN_DURATION = 3;
@@ -249,7 +256,18 @@ export default function Game3() {
     });
   };
 
-  const handlePlayAgain = () => {
+  const handlePlayAgain = async () => {
+    try {
+      await postCurrentUserScore("Target Practice", score);
+    } catch (error) {
+      console.error("Could not save game score", error);
+      Alert.alert(
+        "Score not saved",
+        "Could not save your score. Please try again.",
+      );
+      return;
+    }
+
     resetAnimations();
 
     finishedRef.current = false;

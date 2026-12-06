@@ -27,6 +27,13 @@ type ScoreRow = {
   profiles: { username: string } | { username: string }[] | null;
 };
 
+const GAME_EMOJIS: Record<string, string> = {
+  "Coin Game": "🪙",
+  "Dog Quiz": "🐶",
+  "Target Practice": "🎯",
+  "Game 4": "🧩",
+};
+
 function getParam(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
 }
@@ -127,7 +134,7 @@ export default function LeaderboardScreen() {
   if (loading) {
     return (
       <SafeAreaView style={styles.container} edges={["left", "right"]}>
-        <TabHeader title="Highscores" />
+        <TabHeader title="Highscores" showLogo={false} />
         <View style={styles.center}>
           <ActivityIndicator size="large" color="#6336B9" />
         </View>
@@ -144,7 +151,7 @@ export default function LeaderboardScreen() {
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }
       >
-        <TabHeader title="Highscores" />
+        <TabHeader title="Highscores" showLogo={false} />
 
         {/* Content */}
         <View style={styles.content}>
@@ -162,7 +169,9 @@ export default function LeaderboardScreen() {
                 onPress={() => setDropdownOpen(!dropdownOpen)}
               >
                 <View style={styles.selectedGame}>
-                  <Text style={styles.gameIcon}>🎮</Text>
+                  <Text style={styles.gameIcon}>
+                    {selectedGame ? GAME_EMOJIS[selectedGame] ?? "🎮" : "🎮"}
+                  </Text>
                   <Text style={styles.gameName}>{selectedGame}</Text>
                 </View>
 

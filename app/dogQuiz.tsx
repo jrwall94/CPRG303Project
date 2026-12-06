@@ -6,6 +6,7 @@ import {
   Text,
   View,
   ActivityIndicator,
+  Alert,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import GameHeader from "../components/gameHeader";
@@ -15,6 +16,7 @@ import QuizResultCard from "../components/quizResultCard";
 import QuizStateCard from "../components/quizStateCard";
 import QuizStatus from "../components/quizStatus";
 import { COLORS } from "../constants/colors";
+import { postCurrentUserScore } from "../lib/db";
 import {
   BreedChoice,
   DogQuestion,
@@ -120,6 +122,17 @@ export default function DogQuiz() {
   };
 
   const handlePlayAgain = async () => {
+    try {
+      await postCurrentUserScore("Dog Quiz", score);
+    } catch (error) {
+      console.error("Could not save game score", error);
+      Alert.alert(
+        "Score not saved",
+        "Could not save your score. Please try again.",
+      );
+      return;
+    }
+
     setQuestionNumber(1);
     setScore(0);
     setSelectedBreed(null);
