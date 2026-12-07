@@ -130,14 +130,11 @@ export default function MemoryMatch() {
     }
   }
 
-  const score = Math.max(
-    0,
-    100 - Math.max(0, moves - pairCount) * 3 - Math.floor(seconds / 10)
-  );
+  const score = moves;
 
   return (
     <SafeAreaView style={styles.container}>
-      <GameHeader title="Memory Match" score={gameOver ? score : 0} />
+      <GameHeader title="Memory Match" score={gameOver ? score : -1} />
 
       <ScrollView contentContainerStyle={styles.content}>
         {gameOver ? (
@@ -152,7 +149,7 @@ export default function MemoryMatch() {
           <>
             <Text style={styles.heading}>Find the Matching Pairs</Text>
             <Text style={styles.instructions}>
-              Select two cards at a time to find matching symbols.
+              Find matching pairs. Your score is the number of moves. Fewer is better.
             </Text>
 
             <View style={styles.difficultyContainer}>

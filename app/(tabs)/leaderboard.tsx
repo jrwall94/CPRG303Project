@@ -44,7 +44,9 @@ export default function LeaderboardScreen() {
   const { game: gameParam } = useLocalSearchParams<{ game?: string }>();
   const [dropdownOpen, setDropdownOpen] = useState(false);
 
-  const [scoresByGame, setScoresByGame] = useState<Record<string, PlayerScore[]>>({});
+  const [scoresByGame, setScoresByGame] = useState<
+    Record<string, PlayerScore[]>
+  >({});
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -64,12 +66,19 @@ export default function LeaderboardScreen() {
 
     const grouped: Record<string, Map<string, number>> = {};
     (data as ScoreRow[]).forEach((row) => {
-      const profile = Array.isArray(row.profiles) ? row.profiles[0] : row.profiles;
+      const profile = Array.isArray(row.profiles)
+        ? row.profiles[0]
+        : row.profiles;
       const name = profile?.username ?? "unknown";
 
       grouped[row.game_name] ??= new Map();
       const best = grouped[row.game_name].get(name);
-      if (best === undefined || row.score > best) {
+      const isBetterScore =
+        row.game_name === "Memory Match"
+          ? best === undefined || row.score < best
+          : best === undefined || row.score > best;
+
+      if (isBetterScore) {
         grouped[row.game_name].set(name, row.score);
       }
     });
@@ -100,7 +109,11 @@ export default function LeaderboardScreen() {
     requestedGame && games.includes(requestedGame) ? requestedGame : games[0];
 
   const players = [...(selectedGame ? scoresByGame[selectedGame] : [])]
-    .sort((first, second) => second.score - first.score)
+    .sort((first, second) =>
+      selectedGame === "Memory Match"
+        ? first.score - second.score
+        : second.score - first.score,
+    )
     .map((player, index) => ({ ...player, rank: index + 1 }));
 
   const podiumWidth = (width - 88) / 3;
