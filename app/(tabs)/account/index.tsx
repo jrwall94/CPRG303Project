@@ -1,4 +1,11 @@
-import { View, Text, StyleSheet, ScrollView, Pressable } from "react-native";
+import {
+  ActivityIndicator,
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  Pressable,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import TabHeader from "../../../components/tabHeader";
@@ -16,6 +23,7 @@ export default function AccountScreen() {
   const [session, setSession] = useState<Session | null>(null);
   const [username, setUsername] = useState<string | null>(null);
   const [scores, setScores] = useState<GameScore[]>([]);
+  const [scoresLoading, setScoresLoading] = useState(false);
   
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSession(data.session));
@@ -29,10 +37,12 @@ export default function AccountScreen() {
     useCallback(() => {
       const userId = session?.user.id;
       if (!userId) {
+        setScoresLoading(false);
         return;
       }
 
       let cancelled = false;
+      setScoresLoading(true);
 
       Promise.all([getUserName(userId), getGameScores(userId)])
         .then(([name, userScores]) => {
@@ -43,6 +53,11 @@ export default function AccountScreen() {
         })
         .catch((error) => {
           console.error("Could not load account data", error);
+        })
+        .finally(() => {
+          if (!cancelled) {
+            setScoresLoading(false);
+          }
         });
 
       return () => {
@@ -80,20 +95,32 @@ export default function AccountScreen() {
           <Text style={styles.sectionTitle}>Your scores</Text>
 
           <View style={styles.scoreList}>
-            {scores.map((item, index) => (
-              <View key={`${item.game_name}-${index}`} style={styles.scoreCard}>
-                <View style={styles.scoreDetails}>
-                  <Text style={styles.gameTitle}>{item.game_name}</Text>
-                  <Text style={styles.personalBest}>Personal best</Text>
-                </View>
-                <View style={styles.scoreValueWrap}>
-                  <Text style={styles.scoreValue}>
-                    {item.score.toLocaleString()}
-                  </Text>
-                  <Text style={styles.pointsLabel}>POINTS</Text>
-                </View>
+            {scoresLoading ? (
+              <View style={styles.scoresLoading}>
+                <ActivityIndicator size="small" color="#3B67E8" />
+                <Text style={styles.scoresLoadingText}>
+                  loading your scores
+                </Text>
               </View>
-            ))}
+            ) : (
+              scores.map((item, index) => (
+                <View
+                  key={`${item.game_name}-${index}`}
+                  style={styles.scoreCard}
+                >
+                  <View style={styles.scoreDetails}>
+                    <Text style={styles.gameTitle}>{item.game_name}</Text>
+                    <Text style={styles.personalBest}>Personal best</Text>
+                  </View>
+                  <View style={styles.scoreValueWrap}>
+                    <Text style={styles.scoreValue}>
+                      {item.score.toLocaleString()}
+                    </Text>
+                    <Text style={styles.pointsLabel}>POINTS</Text>
+                  </View>
+                </View>
+              ))
+            )}
           </View>
 
           <View style={styles.actions}>
@@ -154,6 +181,18 @@ const styles = StyleSheet.create({
   },
   scoreList: {
     gap: 13,
+  },
+  scoresLoading: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+    paddingVertical: 20,
+  },
+  scoresLoadingText: {
+    color: "#60799F",
+    fontSize: 14,
+    fontWeight: "600",
   },
   scoreCard: {
     minHeight: 85,

@@ -31,7 +31,7 @@ const GAME_EMOJIS: Record<string, string> = {
   "Coin Game": "🪙",
   "Dog Quiz": "🐶",
   "Target Practice": "🎯",
-  "Game 4": "🧩",
+  "Memory Match": "🧩",
 };
 
 function getParam(value: string | string[] | undefined): string | undefined {

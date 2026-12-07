@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import {
+  Alert,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -10,6 +11,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import GameHeader from "./gameHeader";
 import MemoryResultCard from "./memoryResultCard";
 import { COLORS } from "../constants/colors";
+import { postCurrentUserScore } from "../lib/db";
 
 type Difficulty = "Easy" | "Hard";
 
@@ -94,6 +96,21 @@ export default function MemoryMatch() {
     setGameOver(false);
   }
 
+  async function handlePlayAgain() {
+    try {
+      await postCurrentUserScore("Memory Match", score);
+    } catch (error) {
+      console.error("Could not save game score", error);
+      Alert.alert(
+        "Score not saved",
+        "Could not save your score. Please try again.",
+      );
+      return;
+    }
+
+    startGame(difficulty);
+  }
+
   function selectCard(index: number) {
     if (
       gameOver ||
@@ -133,7 +150,7 @@ export default function MemoryMatch() {
   const score = moves;
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={["left", "right"]}>
       <GameHeader title="Memory Match" score={gameOver ? score : -1} />
 
       <ScrollView contentContainerStyle={styles.content}>
@@ -143,7 +160,7 @@ export default function MemoryMatch() {
             moves={moves}
             time={seconds}
             difficulty={difficulty}
-            onPlayAgain={() => startGame(difficulty)}
+            onPlayAgain={handlePlayAgain}
           />
         ) : (
           <>
