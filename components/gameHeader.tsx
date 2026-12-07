@@ -9,6 +9,7 @@ import {
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Ionicons } from "@react-native-vector-icons/ionicons";
 import { COLORS, HEADER_GRADIENT } from "../constants/colors";
 import { postScores } from "@/lib/db";
 import { supabase } from "@/lib/supabase";
@@ -81,11 +82,11 @@ export default function GameHeader({ title, score }: GameHeaderProps) {
             accessibilityLabel="Go back"
             onPress={() => handleBack()}
             style={({ pressed }) => [
-              styles.controlButton,
+              styles.backButton,
               pressed && styles.pressed,
             ]}
           >
-            <Text style={styles.backArrow}>←</Text>
+            <Ionicons name="arrow-back" size={24} color={COLORS.white} />
           </Pressable>
 
           <Text style={styles.title}>{title}</Text>
@@ -131,17 +132,20 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  backButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: "rgba(255,255,255,0.2)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
   title: {
     flex: 1,
     color: COLORS.white,
     fontSize: 28,
     fontWeight: "800",
     textAlign: "center",
-  },
-  backArrow: {
-    color: COLORS.white,
-    fontSize: 29,
-    lineHeight: 32,
   },
   trophy: {
     fontSize: 25,

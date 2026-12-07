@@ -24,7 +24,7 @@ const games = [
   {
     id: 1,
     title: "Coin Game",
-    emoji: "🎮",
+    emoji: "🪙",
     colors: ["#8436CB", "#535EEB", "#08B5BC"] as const,
   },
   {
@@ -63,7 +63,7 @@ export default function HomeScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        <TabHeader title="GOOP" />
+        <TabHeader title="Games" showTitle={false} />
 
         {/* Main Content */}
         <View style={styles.content}>

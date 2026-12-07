@@ -104,7 +104,11 @@ export default function EditProfileScreen() {
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={styles.scrollContent}
         >
-          <TabHeader title="Edit Profile" />
+          <TabHeader
+            title="Edit Profile"
+            onBack={() => router.back()}
+            showLogo={false}
+          />
 
           <View style={styles.content}>
             <View style={styles.inputGroup}>
