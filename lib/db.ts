@@ -5,9 +5,7 @@ export type GameScore = {
   score: number;
 };
 
-export async function getUserName(
-  userId: string,
-): Promise<string | null> {
+export async function getUserName(userId: string): Promise<string | null> {
   const { data, error } = await supabase
     .from("profiles")
     .select("username")
@@ -19,9 +17,7 @@ export async function getUserName(
   return data?.username ?? null;
 }
 
-export async function getGameScores(
-  userId: string,
-): Promise<GameScore[]> {
+export async function getGameScores(userId: string): Promise<GameScore[]> {
   const { data, error } = await supabase
     .from("scores")
     .select(
@@ -34,8 +30,9 @@ export async function getGameScores(
 
   if (error) throw error;
 
-  return ((data ?? []) as unknown as GameScore[])
-    .filter((row) => row.score !== null);
+  return ((data ?? []) as unknown as GameScore[]).filter(
+    (row) => row.score !== null,
+  );
 }
 
 export async function postScores(
@@ -43,7 +40,7 @@ export async function postScores(
   score: number,
   userId: string | null,
 ): Promise<void> {
-  if (!userId) {
+  if (!userId || score < 0) {
     return;
   }
 
@@ -65,7 +62,10 @@ export async function postScores(
     return;
   }
 
-  if (typeof data.score === "number" && data.score < score) {
+  const isBetterScore =
+    gameName === "Memory Match" ? score < data.score : score > data.score;
+
+  if (typeof data.score === "number" && isBetterScore) {
     const { error: updateError } = await supabase
       .from("scores")
       .update({ score })
